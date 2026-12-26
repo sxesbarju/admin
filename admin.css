@@ -18,3 +18,18 @@
 @keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 #examForm{display:grid;gap:8px;margin:12px 0}
+.wa{display:block;margin-top:10px;text-align:center;background:#146c43;color:#fff;border-radius:10px;padding:10px;text-decoration:none;font-weight:600}
+.inbox{margin-top:14px;padding:14px}
+.review{margin:8px 0 0;font-weight:600;color:#18794a}.review.bad{color:#c93b4a}
+#teacherList input{flex-basis:100%}
+[data-tab=teachers] .inbox{display:none}
+#queue{display:none}[data-tab=queue] #queue{display:block}
+[data-tab=queue] :is(.hero,.inbox,#stats,#classes,.tools,.bulk,#list){display:none}
+.tabs{flex-wrap:wrap}.tabs button{flex:1}
+#queueItems{padding:0;list-style:none}#queueItems li{padding:14px;margin-bottom:10px;display:grid;gap:8px}
+#teacherList input[inputmode]{flex-basis:100%}
+#viewer{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 12px 24px}
+.bar2{display:flex;justify-content:space-between;align-items:center;gap:10px}.bar2 button{width:auto}
+#viewerPages a{display:block;max-width:720px;margin:12px auto;text-align:center;color:var(--ink)}#viewerPages img{width:100%}
+#holidayForm{display:grid;gap:8px}#holidayList{list-style:none;padding:0}
+#holidayList li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}#holidayList button{width:auto}
