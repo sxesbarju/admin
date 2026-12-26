@@ -33,3 +33,7 @@
 #viewerPages a{display:block;max-width:720px;margin:12px auto;text-align:center;color:var(--ink)}#viewerPages img{width:100%}
 #holidayForm{display:grid;gap:8px}#holidayList{list-style:none;padding:0}
 #holidayList li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}#holidayList button{width:auto}
+#subjectPanel{display:none}[data-tab=subjects] #subjectPanel{display:block;padding:16px}
+[data-tab=subjects] :is(.hero,.inbox,#stats,#classes,.tools,.bulk,#list){display:none}
+#subjectList{list-style:none;padding:0}#subjectList li{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+#subjectList input{grid-column:1/-1}#addSubject{display:grid;gap:8px}

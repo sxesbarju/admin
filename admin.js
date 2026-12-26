@@ -109,6 +109,8 @@ async function signIn() {
     $("deadline").value = deadline;
     $("result").value = result.result;
     fillCalendar(result.calendar);
+    applySubjects(result.subjects);
+    listSubjects();
     $("marks").value = result.marks;
     $("result").value = result.result;
     exam = result.exam;
@@ -303,3 +305,44 @@ async function changeHoliday(date, title) {
   catch (e) { toast(e.message); }
 }
 $("holidayForm").onsubmit = e => { e.preventDefault(); changeHoliday($("holidayDate").value, $("holidayName").value); };
+// Subjects: rename, move to another exam day, add or remove.
+const dayPicker = value => {
+  const pick = el("select");
+  pick.setAttribute("aria-label", "Exam day");
+  pick.append(...DAYS.map((d, i) => new Option(d, i)));
+  pick.value = value;
+  return pick;
+};
+async function changeSubject(change, message) {
+  try {
+    applySubjects((await api({ action: "subject", exam, ...change })).subjects);
+    fillTeachers();
+    paint();
+    listSubjects();
+    toast(message);
+  } catch (e) { toast(e.message); listSubjects(); }
+}
+function listSubjects() {
+  const cls = +$("subjectClass").value;
+  $("subjectList").replaceChildren(...papers.filter(p => p.cls === CLASSES[cls]).map(p => {
+    const row = el("li"), name = el("input"), day = dayPicker(p.day), remove = el("button", "", "Remove");
+    name.value = p.subject;
+    name.maxLength = 60;
+    name.setAttribute("aria-label", "Subject name");
+    name.onchange = day.onchange = () => changeSubject({ id: p.id, title: name.value, day: +day.value }, "Subject saved");
+    remove.onclick = () => {
+      if (remove.textContent === "Remove") { remove.textContent = "Tap again to remove"; return; }
+      changeSubject({ id: p.id, remove: true }, "Subject removed");
+    };
+    row.append(name, day, remove);
+    return row;
+  }));
+}
+$("subjectClass").append(...CLASSES.map((c, i) => new Option(c, i)));
+$("subjectClass").onchange = listSubjects;
+$("newDay").append(...DAYS.map((d, i) => new Option(d, i)));
+$("addSubject").onsubmit = async e => {
+  e.preventDefault();
+  await changeSubject({ cls: +$("subjectClass").value, title: $("newSubject").value, day: +$("newDay").value }, "Subject added");
+  $("newSubject").value = "";
+};

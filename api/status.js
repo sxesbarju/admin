@@ -36,7 +36,7 @@ module.exports = async (req, res) => {
     const KEY = keyFor(exam);
     if (req.method === "GET" && req.query?.photo) {
       const id = String(req.query.photo);
-      if (!/^c[0-8]-d[0-6]$/.test(id)) return res.status(400).json({ error: "Invalid data" });
+      if (!/^c[0-8]-(d[0-6]|x\d{1,2})$/.test(id)) return res.status(400).json({ error: "Invalid data" });
       const meta = JSON.parse((await redis("HGET", "sxes:photos:" + exam, id)) || "{}"), images = [];
       for (let n = 0; n < (meta.pages || 0); n++) {
         const image = await redis("GET", `sxes:photo:${exam}:${id}:${n}`);
@@ -62,7 +62,8 @@ module.exports = async (req, res) => {
       const marks = (await redis("GET", "sxes:marks:" + exam)) || "";
       const result = (await redis("GET", "sxes:result:" + exam)) || (exam === FIRST_EXAM ? "2027-01-29" : "");
       const calendar = JSON.parse((await redis("GET", "sxes:calendar")) || "null") || CALENDAR;
-      return res.status(200).json({ calendar, marks, result, exam, papers: out, people: await people(), reviews, deadline, phones: await pairs("sxes:phones"), pins: await pairs("sxes:pins"),
+      const subjects = JSON.parse((await redis("GET", "sxes:subjects:" + exam)) || "{}");
+      return res.status(200).json({ subjects, calendar, marks, result, exam, papers: out, people: await people(), reviews, deadline, phones: await pairs("sxes:phones"), pins: await pairs("sxes:pins"),
         photos: Object.fromEntries(Object.entries(await pairs("sxes:photos:" + exam)).map(([k, v]) => [k, JSON.parse(v)])),
         log: Object.fromEntries(Object.entries(await pairs("sxes:log:" + exam)).map(([k, v]) => [k, JSON.parse(v)])) });
     }
@@ -79,6 +80,8 @@ module.exports = async (req, res) => {
           if (teacher) await redis("HSET", nextKey, list[i], JSON.stringify({ s: 0, teacher }));
         }
       }
+      const changed = await redis("GET", "sxes:subjects:" + exam);
+      if (changed) await redis("SET", "sxes:subjects:" + next, changed, "NX");
       await redis("SET", "sxes:exam", next);
       return res.status(200).json({ exam: next });
     }
@@ -93,6 +96,29 @@ module.exports = async (req, res) => {
       if (date && !/^20\d\d-\d\d-\d\d$/.test(date)) return res.status(400).json({ error: "Choose a valid date." });
       await redis(...(date ? ["SET", `sxes:${action}:${exam}`, date] : ["DEL", `sxes:${action}:${exam}`]));
       return res.status(200).json({ date: date || "" });
+    }
+    if (action === "subject") {
+      const { cls, day, title = "", remove } = req.body, clean = String(title).trim();
+      if (req.body.exam !== exam) return res.status(409).json({ error: "The exam was changed. Reload the page." });
+      const changes = JSON.parse((await redis("GET", "sxes:subjects:" + exam)) || "{}");
+      let target = id;
+      if (!target) { // a new subject gets a number that was never used in this class
+        if (!Number.isInteger(cls) || cls < 0 || cls > 8) return res.status(400).json({ error: "Choose a class." });
+        let n = 0;
+        while (`c${cls}-x${n}` in changes) n++;
+        target = `c${cls}-x${n}`;
+      }
+      if (!/^c[0-8]-(d[0-6]|x\d{1,2})$/.test(target)) return res.status(400).json({ error: "Invalid data" });
+      if (remove) {
+        changes[target] = null;
+        await redis("HDEL", KEY, target);
+        await redis("HDEL", "sxes:review:" + exam, target);
+      } else {
+        if (!clean || clean.length > 60 || ![0, 1, 2, 3, 4, 5, 6].includes(day)) return res.status(400).json({ error: "Enter a subject name and exam day." });
+        changes[target] = { name: clean, day };
+      }
+      await redis("SET", "sxes:subjects:" + exam, JSON.stringify(changes));
+      return res.status(200).json({ subjects: changes });
     }
     if (action === "holiday") {
       const { date, title = "" } = req.body, clean = String(title).trim(); // an empty title removes the date
@@ -136,7 +162,7 @@ module.exports = async (req, res) => {
       } else return res.status(400).json({ error: "Unknown action" });
       return res.status(200).json({ people: await people() });
     }
-    if (!/^c[0-8]-d[0-6]$/.test(id) || ![0, 1, 2, 3, 4, 5].includes(s) || typeof teacher !== "string" || teacher.length > 60)
+    if (!/^c[0-8]-(d[0-6]|x\d{1,2})$/.test(id) || ![0, 1, 2, 3, 4, 5].includes(s) || typeof teacher !== "string" || teacher.length > 60)
       return res.status(400).json({ error: "Invalid data" });
     if (req.body.exam !== exam) return res.status(409).json({ error: "The exam was changed. Reload the page." });
     const before = JSON.parse((await redis("HGET", KEY, id)) || "{}");
