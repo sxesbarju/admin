@@ -105,7 +105,7 @@ async function signIn() {
   try {
     const result = await api();
     people = result.people;
-    ({ reviews, deadline, phones, pins, photos, log } = result);
+    ({ reviews, deadline, phones, pins, photos, log, pdfs } = result);
     $("deadline").value = deadline;
     $("result").value = result.result;
     fillCalendar(result.calendar);
@@ -208,7 +208,7 @@ $("deadline").onchange = async () => {
 };
 setInterval(() => {
   if ($("app").hidden || document.hidden || document.activeElement.matches("input,select")) return;
-  queue = queue.then(async () => { const r = await api(); data = r.papers; ({ reviews, photos, log } = r); paint(); }).catch(() => {});
+  queue = queue.then(async () => { const r = await api(); data = r.papers; ({ reviews, photos, log, pdfs } = r); paint(); }).catch(() => {});
 }, 60000);
 
 let pins = {}, photos = {}, log = {};
@@ -345,4 +345,50 @@ $("addSubject").onsubmit = async e => {
   e.preventDefault();
   await changeSubject({ cls: +$("subjectClass").value, title: $("newSubject").value, day: +$("newDay").value }, "Subject added");
   $("newSubject").value = "";
+};
+// Typed question papers as PDF.
+let pdfs = {};
+async function sendPdf(p, file) {
+  if (!file) return;
+  if (file.size > 3e6) return toast("The PDF must be under 3 MB.");
+  try {
+    const text = await new Promise((done, fail) => {
+      const reader = new FileReader();
+      reader.onload = () => done(reader.result.split(",")[1]);
+      reader.onerror = fail;
+      reader.readAsDataURL(file);
+    });
+    const parts = Math.ceil(text.length / 600000);
+    for (let part = 0; part < parts; part++) {
+      toast(`Uploading ${part + 1} of ${parts}…`);
+      await api({ action: "pdf", id: p.id, exam, part, parts, data: text.slice(part * 600000, (part + 1) * 600000) });
+    }
+    await signIn();
+    toast("PDF uploaded");
+  } catch (e) { toast(e.message || "Upload failed."); }
+}
+const paintPdf = paint;
+paint = () => {
+  paintPdf();
+  papers.forEach(p => {
+    if (!p.pdfRow) {
+      p.pdfRow = el("div", "pdfrow");
+      const label = el("label"), input = el("input"), remove = el("button", "", "Remove PDF");
+      p.pdfText = el("span");
+      input.type = "file";
+      input.accept = "application/pdf";
+      input.onchange = () => { sendPdf(p, input.files[0]); input.value = ""; };
+      label.append(p.pdfText, input);
+      p.pdfRemove = remove;
+      remove.onclick = async () => {
+        try { await api({ action: "pdf", id: p.id, exam, parts: 0 }); delete pdfs[p.id]; paint(); toast("PDF removed"); }
+        catch (e) { toast(e.message); }
+      };
+      p.pdfRow.append(label, remove);
+      p.node.append(p.pdfRow);
+    }
+    p.pdfRow.hidden = ![2, 3, 4].includes(statusOf(p));
+    p.pdfText.textContent = pdfs[p.id] ? "PDF uploaded ✓ Replace:" : "Upload typed PDF:";
+    p.pdfRemove.hidden = !pdfs[p.id];
+  });
 };

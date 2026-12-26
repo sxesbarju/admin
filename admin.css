@@ -37,3 +37,4 @@
 [data-tab=subjects] :is(.hero,.inbox,#stats,#classes,.tools,.bulk,#list){display:none}
 #subjectList{list-style:none;padding:0}#subjectList li{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 #subjectList input{grid-column:1/-1}#addSubject{display:grid;gap:8px}
+.pdfrow{display:grid;gap:6px;margin-top:8px;font-weight:600;font-size:.85rem}

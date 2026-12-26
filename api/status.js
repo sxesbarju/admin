@@ -63,7 +63,8 @@ module.exports = async (req, res) => {
       const result = (await redis("GET", "sxes:result:" + exam)) || (exam === FIRST_EXAM ? "2027-01-29" : "");
       const calendar = JSON.parse((await redis("GET", "sxes:calendar")) || "null") || CALENDAR;
       const subjects = JSON.parse((await redis("GET", "sxes:subjects:" + exam)) || "{}");
-      return res.status(200).json({ subjects, calendar, marks, result, exam, papers: out, people: await people(), reviews, deadline, phones: await pairs("sxes:phones"), pins: await pairs("sxes:pins"),
+      const pdfs = Object.fromEntries(Object.entries(await pairs("sxes:pdfs:" + exam)).map(([k, v]) => [k, JSON.parse(v)]));
+      return res.status(200).json({ pdfs, subjects, calendar, marks, result, exam, papers: out, people: await people(), reviews, deadline, phones: await pairs("sxes:phones"), pins: await pairs("sxes:pins"),
         photos: Object.fromEntries(Object.entries(await pairs("sxes:photos:" + exam)).map(([k, v]) => [k, JSON.parse(v)])),
         log: Object.fromEntries(Object.entries(await pairs("sxes:log:" + exam)).map(([k, v]) => [k, JSON.parse(v)])) });
     }
@@ -97,6 +98,28 @@ module.exports = async (req, res) => {
       await redis(...(date ? ["SET", `sxes:${action}:${exam}`, date] : ["DEL", `sxes:${action}:${exam}`]));
       return res.status(200).json({ date: date || "" });
     }
+    if (action === "pdf") { // sent in pieces; parts: 0 removes the file
+      const { part, parts, data } = req.body;
+      if (req.body.exam !== exam) return res.status(409).json({ error: "The exam was changed. Reload the page." });
+      if (!/^c[0-8]-(d[0-6]|x\d{1,2})$/.test(id) || !Number.isInteger(parts) || parts < 0 || parts > 7) return res.status(400).json({ error: "Invalid data" });
+      if (!parts) { await redis("HDEL", "sxes:pdfs:" + exam, id); return res.status(200).json({ done: true }); }
+      const row = JSON.parse((await redis("HGET", KEY, id)) || "{}");
+      if (![2, 3, 4].includes(row.s)) return res.status(409).json({ error: "Upload the PDF after typing." });
+      if (!Number.isInteger(part) || part < 0 || part >= parts || typeof data !== "string" || data.length > 600000 || !/^[A-Za-z0-9+/=]+$/.test(data) || (part === 0 && !data.startsWith("JVBERi")))
+        return res.status(400).json({ error: "Choose a PDF file." });
+      if (part === 0) await redis("HDEL", "sxes:pdfs:" + exam, id);
+      await redis("SET", `sxes:pdf:${exam}:${id}:${part}`, data, "EX", 7776000);
+      if (part < parts - 1) return res.status(200).json({ done: false });
+      const at = new Date().toISOString();
+      await redis("HSET", "sxes:pdfs:" + exam, id, JSON.stringify({ parts, at }));
+      await redis("HDEL", "sxes:review:" + exam, id);
+      if (row.s === 2) { // typed: send it to the teacher for checking
+        await redis("HSET", KEY, id, JSON.stringify({ ...row, s: 3 }));
+        const events = JSON.parse((await redis("HGET", "sxes:log:" + exam, id)) || "[]");
+        await redis("HSET", "sxes:log:" + exam, id, JSON.stringify([...events, { s: 3, at }].slice(-20)));
+      }
+      return res.status(200).json({ done: true });
+    }
     if (action === "subject") {
       const { cls, day, title = "", remove } = req.body, clean = String(title).trim();
       if (req.body.exam !== exam) return res.status(409).json({ error: "The exam was changed. Reload the page." });
@@ -113,6 +136,7 @@ module.exports = async (req, res) => {
         changes[target] = null;
         await redis("HDEL", KEY, target);
         await redis("HDEL", "sxes:review:" + exam, target);
+        await redis("HDEL", "sxes:pdfs:" + exam, target);
       } else {
         if (!clean || clean.length > 60 || ![0, 1, 2, 3, 4, 5, 6].includes(day)) return res.status(400).json({ error: "Enter a subject name and exam day." });
         changes[target] = { name: clean, day };
