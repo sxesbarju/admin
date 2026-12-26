@@ -1,5 +1,12 @@
 const crypto = require("crypto");
 const KEY = "sxes:2083:term3";
+const PEOPLE = "sxes:people"; // name -> role
+const ROLES = ["Principal", "Vice Principal", "Coordinator", "Teacher"];
+async function people() {
+  const list = (await redis("HGETALL", PEOPLE)) || [], out = [];
+  for (let i = 0; i < list.length; i += 2) out.push({ name: list[i], role: list[i + 1] });
+  return out.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name));
+}
 async function redis(...cmd) {
   const r = await fetch(process.env.KV_REST_API_URL, { method: "POST", headers: { Authorization: `Bearer ${process.env.KV_REST_API_TOKEN}` }, body: JSON.stringify(cmd) });
   if (!r.ok) throw new Error("Database error");
@@ -23,14 +30,35 @@ module.exports = async (req, res) => {
       const list = (await redis("HGETALL", KEY)) || [];
       const out = {};
       for (let i = 0; i < list.length; i += 2) out[list[i]] = JSON.parse(list[i + 1]);
-      return res.status(200).json(out);
+      // Names saved by an earlier version become teachers.
+      const old = [...(await redis("SMEMBERS", "sxes:teachers")), ...Object.values(out).map(r => r.teacher).filter(Boolean)];
+      for (const name of new Set(old)) await redis("HSETNX", PEOPLE, name, "Teacher");
+      await redis("DEL", "sxes:teachers");
+      return res.status(200).json({ papers: out, people: await people() });
     }
     if (req.method !== "POST") return res.status(405).json({ error: "Not allowed" });
-    const { id, s, teacher = "" } = req.body || {};
+    const { action, name, role, id, s, teacher = "" } = req.body || {};
+    if (action) {
+      const clean = typeof name === "string" ? name.normalize("NFC").trim().replace(/\s+/g, " ") : "";
+      if (!clean || clean.length > 60) return res.status(400).json({ error: "Enter a name up to 60 characters." });
+      const list = await people();
+      if (action === "add" || action === "role") {
+        if (!ROLES.includes(role)) return res.status(400).json({ error: "Choose a role." });
+        if (action === "add" && list.some(p => p.name.toLowerCase() === clean.toLowerCase())) return res.status(409).json({ error: "This name is already in the list." });
+        if (action === "role" && !list.some(p => p.name === clean)) return res.status(404).json({ error: "Name not found." });
+        await redis("HSET", PEOPLE, clean, role);
+      } else if (action === "remove") {
+        const rows = (await redis("HVALS", KEY)) || [];
+        if (rows.some(r => JSON.parse(r).teacher === clean)) return res.status(409).json({ error: "Give this person's papers to someone else first." });
+        await redis("HDEL", PEOPLE, clean);
+      } else return res.status(400).json({ error: "Unknown action" });
+      return res.status(200).json({ people: await people() });
+    }
     if (!/^c[0-8]-d[0-6]$/.test(id) || ![0, 1, 2, 3, 4, 5].includes(s) || typeof teacher !== "string" || teacher.length > 60)
       return res.status(400).json({ error: "Invalid data" });
+    if (teacher && !(await redis("HEXISTS", PEOPLE, teacher))) return res.status(400).json({ error: "Choose a name from the list." });
     const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kathmandu" });
-    const row = { s, teacher: teacher.trim(), date };
+    const row = { s, teacher, date };
     await redis("HSET", KEY, id, JSON.stringify(row));
     res.status(200).json(row);
   } catch {

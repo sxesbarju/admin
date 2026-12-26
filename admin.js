@@ -25,6 +25,9 @@ function save(changes, undoable = true) {
         data[id] = await api({ id, ...old, ...patch });
         before.push([id, old]);
         paint();
+        const node = papers.find(p => p.id === id).node;
+        node.classList.add("saved");
+        setTimeout(() => node.classList.remove("saved"), 900);
       }
       last = before;
       toast(changes.length > 1 ? `Saved ${changes.length} papers` : "Saved", undoable);
@@ -34,46 +37,87 @@ function save(changes, undoable = true) {
     }
   });
 }
+const ROLES = ["Principal", "Vice Principal", "Coordinator", "Teacher"];
+let people = [], teachers = [];
 build(p => {
-  const box = el("div", "btns"), name = el("input");
+  const box = el("div", "btns"), pick = el("select", "pick");
   const buttons = ST.map((label, n) => {
     const b = el("button", "s" + n, label);
     b.onclick = () => save([[p.id, { s: n }]]);
     box.append(b);
     return b;
   });
-  name.placeholder = "Teacher’s name";
-  name.maxLength = 60;
-  name.setAttribute("aria-label", `Teacher for ${p.cls} ${p.subject}`);
-  name.onchange = () => save([[p.id, { teacher: name.value }]]);
-  p.node.append(box, name);
+  pick.setAttribute("aria-label", `Teacher for ${p.cls} ${p.subject}`);
+  pick.onchange = () => save([[p.id, { teacher: pick.value }]]);
+  p.node.append(box, pick);
+  p.pick = pick;
   p.sync = (d, n) => {
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", i === n));
-    if (document.activeElement !== name) name.value = d.teacher || "";
+    pick.value = d.teacher || "";
   };
 });
-$("bulkTo").append(...ST.map((s, i) => new Option("Mark as: " + s, i)));
+function fillTeachers() {
+  papers.forEach(p => p.pick.replaceChildren(new Option("Choose teacher", ""), ...teachers.map(t => new Option(t, t))));
+  $("bulkTo").replaceChildren(...ST.map((x, i) => new Option("Mark as: " + x, "s" + i)), ...teachers.map(t => new Option("Assign to: " + t, "t" + t)));
+  $("teacherList").replaceChildren(...people.map(person => {
+    const row = el("li"), role = el("select"), remove = el("button", "", "Remove");
+    role.append(...ROLES.map(r => new Option(r, r)));
+    role.value = person.role;
+    role.setAttribute("aria-label", "Role of " + person.name);
+    role.onchange = () => changePerson("role", person.name, role.value);
+    remove.onclick = () => changePerson("remove", person.name);
+    row.append(el("span", "", person.name), role, remove);
+    return row;
+  }));
+}
+async function changePerson(action, name, role) {
+  try {
+    people = (await api({ action, name, role })).people;
+    teachers = people.map(p => p.name);
+    fillTeachers();
+    paint();
+    if (action === "add") $("newName").value = "";
+    toast("Saved");
+  } catch (e) { toast(e.message); fillTeachers(); paint(); }
+}
+$("addTeacher").onsubmit = e => { e.preventDefault(); changePerson("add", $("newName").value, $("newRole").value); };
+function tab(name) {
+  $("app").dataset.tab = name;
+  document.querySelectorAll("[data-go]").forEach(b => b.setAttribute("aria-pressed", b.dataset.go === name));
+}
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => tab(b.dataset.go));
 const resetBulk = () => { armed = false; $("bulkGo").textContent = "Apply to shown papers"; };
 resetBulk();
 ["click", "input", "change"].forEach(type => document.addEventListener(type, e => { if (e.target !== $("bulkGo")) resetBulk(); }));
 $("bulkGo").onclick = () => {
-  const list = shown();
+  const list = shown(), value = $("bulkTo").value;
   if (!list.length) return;
   if (!armed) { armed = true; $("bulkGo").textContent = `Tap again to change ${list.length}`; return; }
   resetBulk();
-  save(list.map(p => [p.id, { s: +$("bulkTo").value }]));
+  const patch = value[0] === "s" ? { s: +value.slice(1) } : { teacher: value.slice(1) };
+  save(list.map(p => [p.id, patch]));
 };
 $("undo").onclick = () => { $("toast").hidden = true; save(last, false); };
+$("out").onclick = () => { sessionStorage.removeItem("pw"); location.reload(); };
 async function signIn() {
   try {
-    data = await api();
+    const result = await api();
+    people = result.people;
+    teachers = people.map(p => p.name);
+    data = result.papers;
     sessionStorage.setItem("pw", password);
     $("login").hidden = true;
     $("app").hidden = false;
     $("msg").textContent = "";
+    fillTeachers();
     paint();
+    if (!$("app").dataset.tab) tab("papers");
+    $("time").textContent = "Checked at " + new Date().toLocaleTimeString();
   } catch (e) {
     $("msg").textContent = e.message;
+    $("login").classList.remove("shake");
+    void $("login").offsetWidth;
+    $("login").classList.add("shake");
   }
 }
 $("login").onsubmit = e => { e.preventDefault(); password = $("pw").value; signIn(); };

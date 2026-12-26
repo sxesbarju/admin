@@ -4,17 +4,19 @@
 <meta name="robots" content="noindex">
 <title>Admin portal | Shobha Xenial English School</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css"></head><body>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="admin.css"></head><body>
 <header><div class="wrap brand"><span class="crest" aria-hidden="true">SX</span><div><h1>Shobha Xenial English School</h1><p>Barju Gaupalika-6, Chimadi, Sunsari</p><p>Admin portal: <span id="exam"></span></p></div></div></header>
 <main class="wrap">
 <form id="login" class="card login"><label for="pw">Admin password</label><input id="pw" type="password" autocomplete="current-password" required><button>Sign in</button></form>
-<div id="app" hidden>
+<div id="app" hidden><nav class="tabs card"><button data-go="report">Report</button><button data-go="papers">Papers</button><button data-go="teachers">Staff</button><button id="out">Sign out</button></nav>
 <div class="card hero"><div class="ring" id="ring"><b id="pct"></b></div><div class="text"><strong id="sum"></strong><small id="who"></small><small id="time"></small></div><div><span id="days"></span><small id="daysText"></small></div></div>
 <div class="chips" id="stats"></div>
 <div class="tiles" id="classes"></div>
 <div class="tools"><input id="q" type="search" placeholder="Search subject, class or teacher" aria-label="Search"><select id="fT" aria-label="Teacher"></select><div class="seg"><button id="gClass">By class</button><button id="gDate">By exam day</button></div></div>
 <div class="card bulk"><select id="bulkTo" aria-label="Status for all shown papers"></select><button id="bulkGo"></button></div>
-<div id="list"></div></div>
+<div id="list"></div>
+<section id="report"><div class="totals"><div class="card yes"><b id="given"></b>papers given</div><div class="card no"><b id="notGiven"></b>not given</div></div><div id="people" class="grid"></div></section>
+<section id="teachers" class="card"><h2>Staff and roles</h2><form id="addTeacher"><input id="newName" placeholder="Full name" aria-label="Name" maxlength="60" required><select id="newRole" aria-label="Role"><option>Teacher</option><option>Principal</option><option>Vice Principal</option><option>Coordinator</option></select><button>Add person</button></form><ul id="teacherList"></ul></section></div>
 <p id="msg" role="status"></p>
 </main>
 <footer>Question paper status system</footer>

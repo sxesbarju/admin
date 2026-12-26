@@ -1,0 +1,19 @@
+.tabs{display:flex;gap:6px;padding:8px;margin-bottom:12px}
+.tabs button{padding:6px}
+#report,#teachers{display:none}
+[data-tab=report] #report{display:block}
+[data-tab=teachers] #teachers{display:block;padding:16px;margin-top:14px}
+[data-tab=report] :is(#stats,#classes,.tools,.bulk,#list),[data-tab=teachers] :is(.hero,#stats,#classes,.tools,.bulk,#list){display:none}
+.pick{margin-top:8px}
+#addTeacher{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#addTeacher button{width:auto;white-space:nowrap}
+#teacherList{list-style:none;padding:0}
+#teacherList li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);animation:slide .4s}
+#teacherList span{flex:1;min-width:120px}
+#teacherList select,#teacherList button,#addTeacher select{width:auto}
+#toast:not([hidden]){animation:up .35s}
+.paper.saved{animation:flash .9s}
+.shake{animation:shake .4s}
+@keyframes up{from{opacity:0;transform:translateY(40px)}}
+@keyframes flash{30%{box-shadow:0 0 0 4px var(--gold);transform:scale(1.02)}}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
