@@ -22,7 +22,7 @@ function save(changes, undoable = true) {
     try {
       for (const [id, patch] of changes) {
         const old = { s: data[id]?.s || 0, teacher: data[id]?.teacher || "" };
-        data[id] = await api({ id, ...old, ...patch });
+        data[id] = await api({ id, exam, ...old, ...patch });
         before.push([id, old]);
         paint();
         const node = papers.find(p => p.id === id).node;
@@ -38,7 +38,7 @@ function save(changes, undoable = true) {
   });
 }
 const ROLES = ["Principal", "Vice Principal", "Coordinator", "Teacher"];
-let people = [], teachers = [];
+let people = [], teachers = [], exam = EXAM;
 build(p => {
   const box = el("div", "btns"), pick = el("select", "pick");
   const buttons = ST.map((label, n) => {
@@ -103,6 +103,11 @@ async function signIn() {
   try {
     const result = await api();
     people = result.people;
+    exam = result.exam;
+    applyExam(exam);
+    const [, term, year] = exam.match(/^(.*) Examination (\d+)$/);
+    $("term").value = term;
+    $("year").value = year;
     teachers = people.map(p => p.name);
     data = result.papers;
     sessionStorage.setItem("pw", password);
@@ -122,3 +127,16 @@ async function signIn() {
 }
 $("login").onsubmit = e => { e.preventDefault(); password = $("pw").value; signIn(); };
 if (password) signIn();
+let examArmed = false;
+$("examForm").oninput = () => { examArmed = false; $("examGo").textContent = "Change exam"; };
+$("examForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!examArmed) { examArmed = true; $("examGo").textContent = "Tap again to show this exam to everyone"; return; }
+  try {
+    await api({ action: "exam", term: $("term").value, year: $("year").value });
+    last = [];
+    await signIn();
+    toast("Exam changed");
+  } catch (err) { toast(err.message); }
+  $("examForm").oninput();
+};

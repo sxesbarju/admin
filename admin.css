@@ -17,3 +17,4 @@
 @keyframes flash{30%{box-shadow:0 0 0 4px var(--gold);transform:scale(1.02)}}
 @keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+#examForm{display:grid;gap:8px;margin:12px 0}
