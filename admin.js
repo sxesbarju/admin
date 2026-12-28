@@ -392,3 +392,38 @@ paint = () => {
     p.pdfRemove.hidden = !pdfs[p.id];
   });
 };
+// Zoom the photos with Ctrl + scroll (or a trackpad pinch), and drag to move around.
+(() => {
+  const viewer = $("viewer");
+  let zoom = 1, drag = null;
+  const apply = () => viewer.querySelectorAll("#viewerPages a").forEach(a => {
+    a.style.maxWidth = zoom === 1 ? "" : "none";
+    a.style.width = zoom === 1 ? "" : Math.min(720, $("viewerPages").clientWidth) * zoom + "px";
+  });
+  viewer.addEventListener("wheel", e => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault(); // keeps the whole page from zooming
+    const old = zoom;
+    zoom = Math.min(5, Math.max(1, zoom * Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) / 400)));
+    const x = viewer.scrollLeft + e.clientX, y = viewer.scrollTop + e.clientY;
+    apply();
+    // keep the spot under the pointer in place
+    viewer.scrollLeft = x * zoom / old - e.clientX;
+    viewer.scrollTop = y * zoom / old - e.clientY;
+  }, { passive: false });
+  viewer.addEventListener("mousedown", e => {
+    if (e.target.tagName !== "IMG" || e.button !== 0) return;
+    e.preventDefault();
+    drag = { x: e.clientX + viewer.scrollLeft, y: e.clientY + viewer.scrollTop };
+  });
+  addEventListener("mousemove", e => {
+    if (!drag) return;
+    viewer.scrollLeft = drag.x - e.clientX;
+    viewer.scrollTop = drag.y - e.clientY;
+  });
+  addEventListener("mouseup", () => drag = null);
+  // Clicking the picture no longer downloads it; the text under it does.
+  viewer.addEventListener("click", e => { if (e.target.tagName === "IMG") e.preventDefault(); });
+  // Every newly opened paper starts at normal size.
+  new MutationObserver(() => { zoom = 1; viewer.scrollTop = viewer.scrollLeft = 0; }).observe($("viewerPages"), { childList: true });
+})();
